@@ -1,0 +1,10 @@
+.git
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+storage/uploads/**
+backups
+frontend/dist
+*.md
+!infrastructure/docker/nginx.conf

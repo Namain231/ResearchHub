@@ -1,0 +1,12 @@
+{
+  "name": "synthetic-template",
+  "notes": "Template only. These items are not a measured benchmark.",
+  "questions": [
+    {
+      "id": "q1",
+      "question": "What limitation do the authors list?",
+      "relevant_pages": [2],
+      "reference_answer": "The authors list limited dataset size as the primary limitation."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# Removes published Postgres and Redis ports.
+# The web app stays on 127.0.0.1. This does not block outbound internet.
+# Requires Docker Compose v2.24 or newer.
+#   docker compose -f docker-compose.yml -f docker-compose.isolated.yml up --build
+services:
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []

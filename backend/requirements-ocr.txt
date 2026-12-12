@@ -1,0 +1,4 @@
+# Optional. Also install the Tesseract binary and set OCR_ENABLED=true.
+# ResearchHub never sends documents to an online OCR service.
+pytesseract>=0.3.13
+Pillow>=10.4

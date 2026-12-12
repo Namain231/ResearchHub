@@ -1,0 +1,105 @@
+name: researchhub
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-researchhub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-researchhub}
+      POSTGRES_DB: ${POSTGRES_DB:-researchhub}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-researchhub} -d ${POSTGRES_DB:-researchhub}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - researchhub
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-researchhub-local}"]
+    volumes:
+      - redisdata:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-researchhub-local}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - researchhub
+
+  backend:
+    build: ./backend
+    image: researchhub-backend:local
+    environment: &backend_env
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-docker-only-change-me}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-researchhub}:${POSTGRES_PASSWORD:-researchhub}@postgres:5432/${POSTGRES_DB:-researchhub}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-researchhub-local}@redis:6379/0
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL_DOCKER:-http://host.docker.internal:11434}
+      DOCUMENT_STORAGE_ROOT: /app/storage/uploads
+      EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-384}
+      OCR_ENABLED: ${OCR_ENABLED:-false}
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      SENTENCE_TRANSFORMERS_HOME: /root/.cache/sentence-transformers
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:8080,http://localhost:8080}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:8080,http://localhost:8080}
+    volumes:
+      - ./storage:/app/storage
+      - modelcache:/root/.cache
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - researchhub
+
+  worker:
+    image: researchhub-backend:local
+    build: ./backend
+    command: ["worker"]
+    environment: *backend_env
+    volumes:
+      - ./storage:/app/storage
+      - modelcache:/root/.cache
+    shm_size: "1gb"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - researchhub
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - backend
+    networks:
+      - researchhub
+
+networks:
+  researchhub:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redisdata:
+  modelcache:
